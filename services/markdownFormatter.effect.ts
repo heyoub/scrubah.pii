@@ -145,7 +145,7 @@ export const cleanFinalOutput = (text: string): string => {
   const cleanedLines: string[] = [];
 
   for (let i = 0; i < lines.length; i++) {
-    const line = lines[i].trimRight();
+    const line = lines[i].trimEnd();
     const prevLine = cleanedLines[cleanedLines.length - 1];
 
     // OCR Stutter Removal

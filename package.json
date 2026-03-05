@@ -3,12 +3,12 @@
   "version": "1.0.0",
   "type": "module",
   "description": "Forensic medical data sanitizer - Zero-trust PII scrubbing + LLM-optimized timeline generation",
-  "author": "Heyoub <hello@forgestack.app>",
+  "author": "Heyoub <hello@heyoub.dev>",
   "license": "MIT",
   "homepage": "https://scrubah-pii.heyoub.dev",
   "repository": {
     "type": "git",
-    "url": "https://github.com/Heyoub/scrubah-pii.git"
+    "url": "https://github.com/Heyoub/scrubah.pii.git"
   },
   "keywords": [
     "medical",
@@ -19,36 +19,32 @@
     "wasm",
     "local-first"
   ],
-  "private": false,
-  "packageManager": "pnpm@10.0.0",
+  "private": true,
   "engines": {
     "node": "^20.0.0"
   },
   "dependencies": {
-    "@effect/platform": "^0.68.0",
-    "@effect/schema": "^0.75.0",
     "@huggingface/transformers": "^3.0.0",
     "clsx": "^2.1.0",
-    "d3": "^7.9.0",
     "date-fns": "^4.1.0",
     "dexie": "^3.2.4",
     "effect": "^3.10.0",
     "jszip": "^3.10.1",
-    "lucide-react": "^0.344.0",
+    "lucide-react": "^0.577.0",
     "mammoth": "^1.7.1",
     "pdfjs-dist": "^4.0.379",
-    "react": "^18.2.0",
-    "react-dom": "^18.2.0",
-    "reactflow": "^11.11.4",
-    "tailwind-merge": "^2.2.1",
+    "react": "^19.1.0",
+    "react-dom": "^19.1.0",
     "tesseract.js": "^5.0.4"
   },
   "devDependencies": {
     "@testing-library/jest-dom": "^6.1.5",
-    "@testing-library/react": "^14.0.0",
+    "@testing-library/react": "^16.1.0",
     "@testing-library/user-event": "^14.5.1",
     "@types/jest": "^29.5.11",
     "@types/node": "^22.10.5",
+    "@types/react": "^19.1.0",
+    "@types/react-dom": "^19.1.0",
     "@typescript-eslint/eslint-plugin": "^8.48.0",
     "@typescript-eslint/parser": "^8.48.0",
     "@vitejs/plugin-react": "^5.1.1",
@@ -61,7 +57,8 @@
   },
   "scripts": {
     "start": "vite",
-    "build": "tsc && vite build",
+    "build": "vite build",
+    "typecheck": "tsc --noEmit",
     "preview": "vite preview",
     "test": "vitest",
     "test:ui": "vitest --ui",

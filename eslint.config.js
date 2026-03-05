@@ -68,7 +68,7 @@ export default [
   // Services that directly handle patient data
   {
     files: [
-      'services/markdownFormatter.ts',
+      'services/markdownFormatter.effect.ts',
     ],
     rules: {
       '@typescript-eslint/no-explicit-any': 'error',
