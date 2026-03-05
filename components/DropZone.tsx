@@ -57,6 +57,7 @@ export const DropZone: React.FC<DropZoneProps> = ({ onFilesDropped, isProcessing
         onChange={handleFileInput}
         className="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-10"
         disabled={isProcessing}
+        aria-label="Upload sensitive documents for PII scrubbing"
       />
       
       <div className={clsx(

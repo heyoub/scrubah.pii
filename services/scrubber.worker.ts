@@ -9,9 +9,10 @@
  */
 
 import { AuditCollector, AuditReport } from './auditCollector';
+import { PII_PATTERNS, NAME_LABELS, MRN_CONTEXT_KEYWORDS } from '../schemas/schemas';
 
 // ============================================================================
-// PATTERNS (duplicated here since workers have separate scope)
+// WORKER-LOCAL CONSTANTS (not available in schemas)
 // ============================================================================
 
 const US_STATES = new Set([
@@ -23,27 +24,24 @@ const US_STATES = new Set([
   'DC', 'PR', 'VI', 'GU', 'AS', 'MP'
 ]);
 
-const PATTERNS = {
-  EMAIL: /\b[\w\.-]+@[\w\.-]+\.\w{2,4}\b/g,
-  PHONE: /(?:\+?1[-. ]?)?\(?([0-9]{3})\)?[-. ]?([0-9]{3})[-. ]?([0-9]{4})/g,
-  SSN: /\b\d{3}-\d{2}-\d{4}\b/g,
+/**
+ * Worker-specific patterns that extend PII_PATTERNS from schemas.
+ * Core patterns (EMAIL, PHONE, SSN, DATE, CREDIT_CARD, ZIPCODE, ADDRESS,
+ * CITY_STATE, PO_BOX) come from PII_PATTERNS (SSOT).
+ * Additional patterns below are worker-only (not used in the Effect pipeline).
+ */
+const WORKER_PATTERNS = {
   SSN_PARTIAL: /\b(?:last\s*4|xxx-xx-)\s*[-:]?\s*\d{4}\b/gi,
-  DATE: /\b\d{1,2}[\/-]\d{1,2}[\/-]\d{2,4}\b/g,
   DATE_WRITTEN: /\b(?:January|February|March|April|May|June|July|August|September|October|November|December)\s+\d{1,2}(?:st|nd|rd|th)?(?:,?\s+\d{4})?\b/gi,
   DATE_WRITTEN_ALT: /\b\d{1,2}(?:st|nd|rd|th)?\s+(?:of\s+)?(?:January|February|March|April|May|June|July|August|September|October|November|December)(?:,?\s+\d{4})?\b/gi,
-  CREDIT_CARD: /\b(?:\d{4}[-\s]?){3}\d{4}\b/g,
-  ZIPCODE: /\b\d{5}(?:-\d{4})?\b/g,
   AGE: /\b\d{1,3}\s*(?:year[s]?\s*old|y\.?o\.?|yo|yr[s]?(?:\s*old)?)\b/gi,
   AGE_CONTEXT: /\b(?:age[d]?|DOB\s+indicates)\s*[:\s]*\d{1,3}\b/gi,
-  ADDRESS: /\d+\s+(?:[A-Za-z]+\s+){1,4}(?:Street|St|Avenue|Ave|Road|Rd|Boulevard|Blvd|Lane|Ln|Drive|Dr|Court|Ct|Parkway|Pkwy|Way|Circle|Cir|Place|Pl|Terrace|Ter)(?:\.|\s|,|\s+Apt|\s+Suite|\s+Unit|\s+#)?(?:\s*[A-Za-z0-9#-]*)?/gi,
-  CITY_STATE: /\b[A-Z][a-zA-Z\s]+,\s*[A-Z]{2}\b/g,
-  PO_BOX: /P\.?\s*O\.?\s*Box\s+\d+/gi,
   ALL_CAPS_NAME: /\b[A-Z]{2,}(?:,?\s+[A-Z]{2,})+\b/g,
   ALL_CAPS_SINGLE: /\b[A-Z]{3,}\b/g,
   LAST_FIRST_NAME: /\b[A-Z][a-z]+(?:\s+[A-Z][a-z]+)*,\s*[A-Z][a-z]+(?:\s+[A-Z][a-z]+)*\b/g,
   NAME_APOSTROPHE: /\b(?:O'|Mc|Mac)?[A-Z][a-z]+(?:[-'][A-Z]?[a-z]+)+\b/g,
   NAME_WITH_SUFFIX: /\b[A-Z][a-z]+(?:\s+[A-Z][a-z]+)+\s+(?:Jr\.?|Sr\.?|II|III|IV|V)\b/g,
-  INSURANCE_ID: /\b(?:policy|member|subscriber|group|insurance)\s*(?:#|number|id|no)?[:\s]*[A-Z0-9]{6,15}\b/gi
+  INSURANCE_ID: /\b(?:policy|member|subscriber|group|insurance)\s*(?:#|number|id|no)?[:\s]*[A-Z0-9]{6,15}\b/gi,
 };
 
 const WHITELIST_ACRONYMS = new Set([
@@ -64,17 +62,6 @@ const WHITELIST_ACRONYMS = new Set([
   'PROCEDURE', 'PROCEDURES', 'SURGERY', 'SURGERIES', 'DIAGNOSIS', 'DIAGNOSES',
   'USA', 'UK', 'EST', 'PST', 'CST', 'MST', 'UTC', 'GMT', 'AM', 'PM'
 ]);
-
-const NAME_LABELS = [
-  'Patient Name', 'Name', 'Full Name', 'Legal Name', 'Patient',
-  'Pt Name', "Patient's Name", 'Name of Patient', 'patientName',
-  'patient_name', 'fullName', 'full_name'
-];
-
-const MRN_CONTEXT_KEYWORDS = [
-  'MRN', 'Medical Record Number', 'Patient ID', 'Patient Number',
-  'Record Number', 'Chart Number', 'Account Number', 'Member ID'
-];
 
 // ============================================================================
 // WORKER MESSAGE TYPES
@@ -167,41 +154,41 @@ function scrubText(
 
   // Progress: 10%
   postProgress({ type: 'progress', jobId, stage: 'Processing emails and phones...', percent: 10 });
-  runRegex('EMAIL', PATTERNS.EMAIL, 'EMAIL', 'EMAIL');
-  runRegex('PHONE', PATTERNS.PHONE, 'PHONE', 'PHONE');
+  runRegex('EMAIL', PII_PATTERNS.EMAIL, 'EMAIL', 'EMAIL');
+  runRegex('PHONE', PII_PATTERNS.PHONE, 'PHONE', 'PHONE');
 
   // Progress: 20%
   postProgress({ type: 'progress', jobId, stage: 'Processing IDs...', percent: 20 });
-  runRegex('ID', PATTERNS.SSN, 'SSN', 'SSN');
-  runRegex('ID', PATTERNS.SSN_PARTIAL, 'SSN', 'SSN_PARTIAL');
-  runRegex('ID', PATTERNS.CREDIT_CARD, 'CARD', 'CREDIT_CARD');
-  runRegex('ID', PATTERNS.ZIPCODE, 'ZIP', 'ZIPCODE');
-  runRegex('ID', PATTERNS.INSURANCE_ID, 'ID', 'INSURANCE_ID');
+  runRegex('ID', PII_PATTERNS.SSN, 'SSN', 'SSN');
+  runRegex('ID', WORKER_PATTERNS.SSN_PARTIAL, 'SSN', 'SSN_PARTIAL');
+  runRegex('ID', PII_PATTERNS.CREDIT_CARD, 'CARD', 'CREDIT_CARD');
+  runRegex('ID', PII_PATTERNS.ZIPCODE, 'ZIP', 'ZIPCODE');
+  runRegex('ID', WORKER_PATTERNS.INSURANCE_ID, 'ID', 'INSURANCE_ID');
 
   // Progress: 35%
   postProgress({ type: 'progress', jobId, stage: 'Processing dates and ages...', percent: 35 });
-  runRegex('DATE', PATTERNS.DATE, 'DATE', 'DATE');
-  runRegex('DATE', PATTERNS.DATE_WRITTEN, 'DATE', 'DATE_WRITTEN');
-  runRegex('DATE', PATTERNS.DATE_WRITTEN_ALT, 'DATE', 'DATE_WRITTEN_ALT');
-  runRegex('DATE', PATTERNS.AGE, 'AGE', 'AGE');
-  runRegex('DATE', PATTERNS.AGE_CONTEXT, 'AGE', 'AGE_CONTEXT');
+  runRegex('DATE', PII_PATTERNS.DATE, 'DATE', 'DATE');
+  runRegex('DATE', WORKER_PATTERNS.DATE_WRITTEN, 'DATE', 'DATE_WRITTEN');
+  runRegex('DATE', WORKER_PATTERNS.DATE_WRITTEN_ALT, 'DATE', 'DATE_WRITTEN_ALT');
+  runRegex('DATE', WORKER_PATTERNS.AGE, 'AGE', 'AGE');
+  runRegex('DATE', WORKER_PATTERNS.AGE_CONTEXT, 'AGE', 'AGE_CONTEXT');
 
   // Progress: 50%
   postProgress({ type: 'progress', jobId, stage: 'Processing addresses...', percent: 50 });
-  runRegex('LOC', PATTERNS.ADDRESS, 'ADDR', 'ADDRESS');
-  runRegex('LOC', PATTERNS.PO_BOX, 'POBOX', 'PO_BOX');
-  runRegex('LOC', PATTERNS.CITY_STATE, 'LOC', 'CITY_STATE');
+  runRegex('LOC', PII_PATTERNS.ADDRESS, 'ADDR', 'ADDRESS');
+  runRegex('LOC', PII_PATTERNS.PO_BOX, 'POBOX', 'PO_BOX');
+  runRegex('LOC', PII_PATTERNS.CITY_STATE, 'LOC', 'CITY_STATE');
 
   // Progress: 65%
   postProgress({ type: 'progress', jobId, stage: 'Processing names...', percent: 65 });
-  runRegex('PER', PATTERNS.ALL_CAPS_NAME, 'PER', 'ALL_CAPS_NAME');
-  runRegex('PER', PATTERNS.LAST_FIRST_NAME, 'PER', 'LAST_FIRST_NAME');
-  runRegex('PER', PATTERNS.NAME_APOSTROPHE, 'PER', 'NAME_APOSTROPHE');
-  runRegex('PER', PATTERNS.NAME_WITH_SUFFIX, 'PER', 'NAME_WITH_SUFFIX');
+  runRegex('PER', WORKER_PATTERNS.ALL_CAPS_NAME, 'PER', 'ALL_CAPS_NAME');
+  runRegex('PER', WORKER_PATTERNS.LAST_FIRST_NAME, 'PER', 'LAST_FIRST_NAME');
+  runRegex('PER', WORKER_PATTERNS.NAME_APOSTROPHE, 'PER', 'NAME_APOSTROPHE');
+  runRegex('PER', WORKER_PATTERNS.NAME_WITH_SUFFIX, 'PER', 'NAME_WITH_SUFFIX');
 
   // Single ALL CAPS with whitelist
   const allCapsMatches: Array<{ original: string; placeholder: string }> = [];
-  interimText = interimText.replace(PATTERNS.ALL_CAPS_SINGLE, (match) => {
+  interimText = interimText.replace(WORKER_PATTERNS.ALL_CAPS_SINGLE, (match) => {
     if (WHITELIST_ACRONYMS.has(match)) return match;
     if (/^\[[A-Z_]+\d+\]$/.test(match)) return match;
 

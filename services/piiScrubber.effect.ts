@@ -168,23 +168,23 @@ function createMLModelService(): MLModelService {
 }
 
 /**
+ * Shared singleton instance used by both MLModelServiceLive and loadModel
+ */
+const sharedMLService = createMLModelService();
+
+/**
  * ML MODEL LAYER (for Effect runtime)
  */
 export const MLModelServiceLive: Layer.Layer<MLModelService, never, never> = Layer.succeed(
   MLModelService,
-  createMLModelService()
+  sharedMLService
 );
 
 /**
- * EXPORTED LOAD MODEL (for testing)
+ * EXPORTED LOAD MODEL (for eager preloading)
  */
 export const loadModel = async (): Promise<void> => {
-  const service = createMLModelService();
-  return new Promise((resolve, reject) => {
-    Effect.runPromise(service.loadModel())
-      .then(() => resolve())
-      .catch(reject);
-  });
+  await Effect.runPromise(sharedMLService.loadModel());
 };
 
 // ============================================================================

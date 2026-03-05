@@ -39,6 +39,8 @@ const App: React.FC = () => {
   const [modelLoading, setModelLoading] = useState(false);
   const [modelError, setModelError] = useState<string | null>(null);
   const [isGeneratingTimeline, setIsGeneratingTimeline] = useState(false);
+  const [rejectionMessage, setRejectionMessage] = useState<string | null>(null);
+  const [timelineError, setTimelineError] = useState<string | null>(null);
 
   useEffect(() => {
     const initModel = async () => {
@@ -64,12 +66,7 @@ const App: React.FC = () => {
   }, []);
 
   const handleFilesDropped = useCallback(async (droppedFiles: File[]) => {
-    if (!modelLoading) {
-      loadModel().catch((e) => {
-        const errorMsg = e instanceof Error ? e.message : String(e);
-        appLogger.warn('model_load_failed_background', { errorMessage: errorMsg });
-      });
-    }
+    setRejectionMessage(null);
 
     const validated = droppedFiles.map((f) => ({ file: f, validation: validateFile(f) }));
     const rejected = validated.filter((v) => !v.validation.ok);
@@ -83,7 +80,7 @@ const App: React.FC = () => {
           return `${name}: ${reasons}`;
         })
         .join('\n');
-      alert(`Some files were rejected:\n\n${message}`);
+      setRejectionMessage(message);
     }
 
     if (accepted.length === 0) {
@@ -102,7 +99,7 @@ const App: React.FC = () => {
 
     setFiles(prev => [...prev, ...newFiles]);
     processQueue(rawFiles, newFiles);
-  }, [modelLoading]);
+  }, []);
 
   const processQueue = async (rawFiles: File[], fileEntries: UIProcessedFile[]) => {
     setIsProcessing(true);
@@ -153,7 +150,7 @@ const App: React.FC = () => {
         // 3. Formatting Stage
         updateFileStatus(fileEntry.id, ProcessingStage.FORMATTING);
 
-        const processingTimeMs = performance.now() - startTime;
+        const processingTimeMs = Math.round(performance.now() - startTime);
         const markdown = formatToMarkdown(fileEntry, mergedScrubResult, processingTimeMs);
 
         const stats = {
@@ -248,11 +245,12 @@ const App: React.FC = () => {
     const completedFiles = files.filter(f => f.stage === ProcessingStage.COMPLETED && f.scrubbedText);
 
     if (completedFiles.length === 0) {
-      alert('No processed files to compile. Please process some documents first.');
+      setTimelineError('No processed files to compile. Please process some documents first.');
       return;
     }
 
     setIsGeneratingTimeline(true);
+    setTimelineError(null);
 
     try {
       if (!isProductionMode()) {
@@ -280,7 +278,7 @@ const App: React.FC = () => {
     } catch (error) {
       const errorMessage = error instanceof Error ? error.message : String(error);
       appLogger.error('timeline_generate_failed', { errorMessage });
-      alert('Failed to generate timeline. Check console for details.');
+      setTimelineError('Failed to generate timeline. Check console for details.');
     } finally {
       setIsGeneratingTimeline(false);
     }
@@ -410,6 +408,33 @@ const App: React.FC = () => {
         {/* Action Area */}
         <DropZone onFilesDropped={handleFilesDropped} isProcessing={isProcessing} />
 
+        {/* File Rejection Banner */}
+        {rejectionMessage && (
+          <div className="bg-amber-50 border-2 border-amber-500 p-4 mt-4">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <h4 className="text-sm font-bold text-amber-900 uppercase tracking-tight mb-1">Some files were rejected</h4>
+                <pre className="text-xs font-mono text-amber-800 whitespace-pre-wrap">{rejectionMessage}</pre>
+              </div>
+              <button onClick={() => setRejectionMessage(null)} className="text-amber-600 hover:text-amber-800 text-xs font-bold uppercase shrink-0">
+                Dismiss
+              </button>
+            </div>
+          </div>
+        )}
+
+        {/* Timeline Error Banner */}
+        {timelineError && (
+          <div className="bg-rose-50 border-2 border-rose-500 p-4 mt-4">
+            <div className="flex items-start justify-between gap-3">
+              <p className="text-sm font-mono text-rose-800">{timelineError}</p>
+              <button onClick={() => setTimelineError(null)} className="text-rose-600 hover:text-rose-800 text-xs font-bold uppercase shrink-0">
+                Dismiss
+              </button>
+            </div>
+          </div>
+        )}
+
         {/* Controls */}
         {files.length > 0 && (
           <div className="flex justify-between items-center pt-2 animate-in fade-in slide-in-from-bottom-2 duration-300">
@@ -479,9 +504,9 @@ const App: React.FC = () => {
           </div>
 
           <div className="flex flex-col md:items-end gap-1">
-            <span className="font-bold text-black">© 2025 Forgestack.app</span>
-            <a href="mailto:hello@forgestack.app" className="hover:text-accent-600 flex items-center gap-1">
-              <Mail className="w-3 h-3" /> hello@forgestack.app
+            <span className="font-bold text-black">© 2025 Heyoub</span>
+            <a href="mailto:hello@heyoub.dev" className="hover:text-accent-600 flex items-center gap-1">
+              <Mail className="w-3 h-3" /> hello@heyoub.dev
             </a>
           </div>
         </div>
